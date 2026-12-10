@@ -177,7 +177,7 @@ class DeviceHaspScreen (device.Device):
                         screen = int(topic[1])
                         button = int(topic[3:])
                         self.logger.info ("event equipement_domotique {3} screen {0} button {1} topic {2}".format (screen, button, topic, device))
-                        if screen not in (2,3,4,5,6,7):
+                        if screen not in (2,3,4,5,6,7,8):
                             self.logger.info ("event equipement_domotique {0} screen {1} ignored".format (device, screen))
                             return
                         # get screen device
@@ -207,7 +207,6 @@ class DeviceHaspScreen (device.Device):
                                 self.logger.warning ("no device found for screen {0} command {1}".format(device, topic) )
                             else:
                                 equipement_pilote_ou_mesure_id = actiondevice[0][0]
-                                equipement_domotique_type_id = actiondevice[0][0]
                                 
                                 action = json.loads (payload)
                                 
@@ -216,24 +215,24 @@ class DeviceHaspScreen (device.Device):
                                     event = action["event"]
                                     val = action["val"]
 
-                                    if screen in  (2,3,4,5,6,7) and button == 3 and event=="up": #mode pilote ou manuel
+                                    if screen in  (2,3,4,5,6,7,8) and button == 3 and event=="up": # activation de bouton
                                         # load a typologie to init state
                                         typo = self.LoadTypologie (equipement_pilote_ou_mesure_id)
                                         if typo != None:
 
                                             # update programmation time
                                             if screen != 6:
-                                                prevts = self.GetEndTimestampFromEquipement(equipement_pilote_ou_mesure_id)
-                                            else:
+                                                # prevts = self.GetEndTimestampFromEquipement(equipement_pilote_ou_mesure_id)
+                                            else: #ecran de la voiture
                                                 prevts = self.GetEndTimestampFromEquipementVoiture(equipement_pilote_ou_mesure_id)
                                             
-                                            nextts = self.next_timestamp_horaire (prevts)
+                                                nextts = self.next_timestamp_horaire (prevts)
                                             
                                             if screen != 6:
-                                                self.SetEndTimestampFromEquipement(equipement_pilote_ou_mesure_id, nextts)
+                                                # self.SetEndTimestampFromEquipement(equipement_pilote_ou_mesure_id, nextts)
                                             else:
                                                 self.SetEndTimestampFromEquipementVoiture(equipement_pilote_ou_mesure_id, nextts)                                                                                            
-                                            current = datetime.datetime.fromtimestamp(nextts)
+                                                current = datetime.datetime.fromtimestamp(nextts)
                                             
                                             #print ("time {0:02}:{1:02}".format (current.hour, current.minute))
                                             typo.InitMode (val)
@@ -275,45 +274,45 @@ class DeviceHaspScreen (device.Device):
                                             self.SetPendingLoadFromEquipement (equipement_pilote_ou_mesure_id, percent)
                                             
                                         
-                                    elif screen in (2,3,4) and button == 8: # electromenager heure de fin
-                                        if event == "changed" and "text" in action:
-                                            hour = int (action["text"][0:2])
-                                            minute = 0
+                                    # ~ elif screen in (2,3,4) and button == 8: # electromenager heure de fin
+                                        # ~ if event == "changed" and "text" in action:
+                                            # ~ hour = int (action["text"][0:2])
+                                            # ~ minute = 0
                                             
-                                            prevts = self.GetEndTimestampFromEquipement (equipement_pilote_ou_mesure_id)
-                                            if prevts != 0:
-                                                current = datetime.datetime.fromtimestamp(prevts)
-                                                minute = (current.minute // 15) * 15
-                                                #print ("time {0:02}:{1:02}".format (hour, minute))
-                                            next_timestamp = self.prochain_horaire("{0:02}:{1:02}".format (hour, minute))
-                                            self.SetEndTimestampFromEquipement(equipement_pilote_ou_mesure_id, next_timestamp)
+                                            # ~ prevts = self.GetEndTimestampFromEquipement (equipement_pilote_ou_mesure_id)
+                                            # ~ if prevts != 0:
+                                                # ~ current = datetime.datetime.fromtimestamp(prevts)
+                                                # ~ minute = (current.minute // 15) * 15
+                                                # ~ #print ("time {0:02}:{1:02}".format (hour, minute))
+                                            # ~ next_timestamp = self.prochain_horaire("{0:02}:{1:02}".format (hour, minute))
+                                            # ~ self.SetEndTimestampFromEquipement(equipement_pilote_ou_mesure_id, next_timestamp)
 
-                                    elif screen in (2,3,4) and button == 9: # electromenager minute de fin
-                                        if event == "changed" and "text" in action:
-                                            hour = 0
-                                            minute = int (action["text"][0:2])
+                                    # ~ elif screen in (2,3,4) and button == 9: # electromenager minute de fin
+                                        # ~ if event == "changed" and "text" in action:
+                                            # ~ hour = 0
+                                            # ~ minute = int (action["text"][0:2])
                                             
-                                            prevts = self.GetEndTimestampFromEquipement (equipement_pilote_ou_mesure_id)
-                                            if prevts != 0:
-                                                current = datetime.datetime.fromtimestamp(prevts)
-                                                hour = current.hour
-                                                #print ("time {0:02}:{1:02}".format (hour, minute))
-                                            next_timestamp = self.prochain_horaire("{0:02}:{1:02}".format (hour, minute))
-                                            self.SetEndTimestampFromEquipement(equipement_pilote_ou_mesure_id, next_timestamp)
+                                            # ~ prevts = self.GetEndTimestampFromEquipement (equipement_pilote_ou_mesure_id)
+                                            # ~ if prevts != 0:
+                                                # ~ current = datetime.datetime.fromtimestamp(prevts)
+                                                # ~ hour = current.hour
+                                                # ~ #print ("time {0:02}:{1:02}".format (hour, minute))
+                                            # ~ next_timestamp = self.prochain_horaire("{0:02}:{1:02}".format (hour, minute))
+                                            # ~ self.SetEndTimestampFromEquipement(equipement_pilote_ou_mesure_id, next_timestamp)
                                     
-                                    elif screen in (2,3,4) and button == 5: # electromenager hour duree de cycle
-                                            delay = self.getCycleDelayFromEquipementPilote(equipement_pilote_ou_mesure_id)
-                                            hour = int (action["text"][0:2])
-                                            seconds = delay % SECONDS_PER_HOUR 
-                                            delay = hour * SECONDS_PER_HOUR + seconds
-                                            self.setCycleDelayFromEquipementPilote(equipement_pilote_ou_mesure_id, delay)
+                                    # ~ elif screen in (2,3,4) and button == 5: # electromenager hour duree de cycle
+                                            # ~ delay = self.getCycleDelayFromEquipementPilote(equipement_pilote_ou_mesure_id)
+                                            # ~ hour = int (action["text"][0:2])
+                                            # ~ seconds = delay % SECONDS_PER_HOUR 
+                                            # ~ delay = hour * SECONDS_PER_HOUR + seconds
+                                            # ~ self.setCycleDelayFromEquipementPilote(equipement_pilote_ou_mesure_id, delay)
 
-                                    elif screen in (2,3,4) and button == 6: # electromenager minute duree de cycle
-                                            delay = self.getCycleDelayFromEquipementPilote(equipement_pilote_ou_mesure_id)
-                                            hour = delay // SECONDS_PER_HOUR
-                                            minute = int (action["text"][0:2])
-                                            delay = hour * SECONDS_PER_HOUR + minute * 60
-                                            self.setCycleDelayFromEquipementPilote(equipement_pilote_ou_mesure_id, delay)
+                                    # ~ elif screen in (2,3,4) and button == 6: # electromenager minute duree de cycle
+                                            # ~ delay = self.getCycleDelayFromEquipementPilote(equipement_pilote_ou_mesure_id)
+                                            # ~ hour = delay // SECONDS_PER_HOUR
+                                            # ~ minute = int (action["text"][0:2])
+                                            # ~ delay = hour * SECONDS_PER_HOUR + minute * 60
+                                            # ~ self.setCycleDelayFromEquipementPilote(equipement_pilote_ou_mesure_id, delay)
 
 
 
