@@ -221,16 +221,11 @@ class DeviceHaspScreen (device.Device):
                                         if typo != None:
 
                                             # update programmation time
-                                            if screen != 6:
-                                                # prevts = self.GetEndTimestampFromEquipement(equipement_pilote_ou_mesure_id)
-                                            else: #ecran de la voiture
+                                            if screen == 6:
                                                 prevts = self.GetEndTimestampFromEquipementVoiture(equipement_pilote_ou_mesure_id)
-                                            
                                                 nextts = self.next_timestamp_horaire (prevts)
                                             
-                                            if screen != 6:
-                                                # self.SetEndTimestampFromEquipement(equipement_pilote_ou_mesure_id, nextts)
-                                            else:
+                                            if screen == 6:
                                                 self.SetEndTimestampFromEquipementVoiture(equipement_pilote_ou_mesure_id, nextts)                                                                                            
                                                 current = datetime.datetime.fromtimestamp(nextts)
                                             
