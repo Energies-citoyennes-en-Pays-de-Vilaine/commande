@@ -35,20 +35,20 @@
                 "cofybox/+/hasp/#"
             ],
         "screen_usage_assoc":{
-            "2":[111],
-            "3":[112],
-            "4":[113],
-            "5":[151],
+            "2":[151],
+            "3":[151],
+            "4":[101],
+            "5":[101],
             "6":[221],
             "7":[131],
             "8":[151]
         },
         "screen_indicator_topic":"INDICATEURS/refresh",
-        "screen_connexion_page":9,
+        "screen_connexion_page":10,
         "screen_connexion_label_id":8,
         "screen_connexion_label":"ecran connecté",
         "screen_connexion_label_color":"#208020",
-        "screen_status_page":8,
+        "screen_status_page":9,
         "screen_led_id":10,
         "screen_status_led":{
             "2":12,
