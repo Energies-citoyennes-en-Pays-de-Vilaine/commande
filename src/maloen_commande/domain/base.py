@@ -57,3 +57,21 @@ class DayOfWeek(Enum):
             return NotImplemented
 
         return self.key < other.key
+
+
+class WeekdayWeekend(Enum):
+    WEEKDAY = "weekday"
+    WEEKEND = "weekend"
+
+    def days(self) -> list[DayOfWeek]:
+        match self:
+            case WeekdayWeekend.WEEKDAY:
+                return [
+                    DayOfWeek.MONDAY,
+                    DayOfWeek.TUESDAY,
+                    DayOfWeek.WEDNESDAY,
+                    DayOfWeek.THURSDAY,
+                    DayOfWeek.FRIDAY,
+                ]
+            case WeekdayWeekend.WEEKEND:
+                return [DayOfWeek.SATURDAY, DayOfWeek.SUNDAY]

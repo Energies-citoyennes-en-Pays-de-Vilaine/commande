@@ -46,3 +46,68 @@ class Cofybox(HomeAutomationDevice):
         ForeignKey("equipement_domotique.id"), primary_key=True
     )
     mqtt_bridge_topic: Mapped[str] = mapped_column(name="topic_mqtt_bridge")
+
+
+class ShellyCloudShellyplugsV1Smartplug(HomeAutomationDevice):
+    __tablename__ = "equipement_domotique_shellyplugs_shellycloud_v1"
+    __mapper_args__ = {"polymorphic_identity": 111}
+
+    id: Mapped[str] = mapped_column(
+        ForeignKey("equipement_domotique.id"), primary_key=True
+    )
+    device_id: Mapped[int] = mapped_column(name="equipement_domotique_id")
+    mqtt_monitor_topic: Mapped[str] = mapped_column(name="topic_mqtt_controle_json")
+    mqtt_command_topic: Mapped[str] = mapped_column(name="topic_mqtt_commande_text")
+    mqtt_lwt_topic: Mapped[str] = mapped_column(name="topic_mqtt_lwt")
+
+
+class TasmotaNousA1tV12Smartplug(HomeAutomationDevice):
+    __tablename__ = "equipement_domotique_nous_a1t_tasmota_v12"
+    __mapper_args__ = {"polymorphic_identity": 112}
+
+    id: Mapped[str] = mapped_column(
+        ForeignKey("equipement_domotique.id"), primary_key=True
+    )
+    device_id: Mapped[int] = mapped_column(name="equipement_domotique_id")
+    mqtt_monitor_topic: Mapped[str] = mapped_column(name="topic_mqtt_controle_json")
+    mqtt_command_topic: Mapped[str] = mapped_column(name="topic_mqtt_commande_text")
+    mqtt_lwt_topic: Mapped[str] = mapped_column(name="topic_mqtt_lwt")
+
+
+class TasmotaTeleinfoV12Smartplug(HomeAutomationDevice):
+    __tablename__ = "equipement_domotique_teleinfo_tasmota_v12"
+    __mapper_args__ = {"polymorphic_identity": 211}
+
+    id: Mapped[str] = mapped_column(
+        ForeignKey("equipement_domotique.id"), primary_key=True
+    )
+    device_id: Mapped[int] = mapped_column(name="equipement_domotique_id")
+    mqtt_monitor_topic: Mapped[str] = mapped_column(name="topic_mqtt_controle_json")
+    mqtt_command_topic: Mapped[str] = mapped_column(name="topic_mqtt_commande_text")
+    mqtt_lwt_topic: Mapped[str] = mapped_column(name="topic_mqtt_lwt")
+
+
+class TasmotaXkyV12Smartplug(HomeAutomationDevice):
+    __tablename__ = "equipement_domotique_xky_tasmota_v12"
+    __mapper_args__ = {"polymorphic_identity": 212}
+
+    id: Mapped[str] = mapped_column(
+        ForeignKey("equipement_domotique.id"), primary_key=True
+    )
+    device_id: Mapped[int] = mapped_column(name="equipement_domotique_id")
+    mqtt_monitor_topic: Mapped[str] = mapped_column(name="topic_mqtt_controle_json")
+    mqtt_command_topic: Mapped[str] = mapped_column(name="topic_mqtt_commande_text")
+    mqtt_lwt_topic: Mapped[str] = mapped_column(name="topic_mqtt_lwt")
+
+
+class ShellyCloudShellyPlus1pmV1Smartplug(HomeAutomationDevice):
+    __tablename__ = "equipement_domotique_shellyplus1pm_shellycloud_v1"
+    __mapper_args__ = {"polymorphic_identity": 411}
+
+    id: Mapped[str] = mapped_column(
+        ForeignKey("equipement_domotique.id"), primary_key=True
+    )
+    device_id: Mapped[int] = mapped_column(name="equipement_domotique_id")
+    mqtt_monitor_topic: Mapped[str] = mapped_column(name="topic_mqtt_controle_json")
+    mqtt_command_topic: Mapped[str] = mapped_column(name="topic_mqtt_commande_text")
+    mqtt_lwt_topic: Mapped[str] = mapped_column(name="topic_mqtt_lwt")

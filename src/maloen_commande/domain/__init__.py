@@ -1,9 +1,7 @@
-from maloen_commande.domain.base import DayOfWeek, engine, transactional
+from maloen_commande.domain.base import DayOfWeek, WeekdayWeekend, engine, transactional
 from maloen_commande.domain.cohort import (
     Cohort,
     CohortRepository,
-    ElectricityRate,
-    ElectricityRatePeriod,
     User,
     UserRepository,
     cohort_repository,
@@ -21,10 +19,23 @@ from maloen_commande.domain.device.electricity_meter import ElectricityMeter
 from maloen_commande.domain.device.generic import GenericManagedDevice
 from maloen_commande.domain.device.heater import Heater, HeaterMode, HeaterModePeriod
 from maloen_commande.domain.device.power_station import GenericPowerStation
+from maloen_commande.domain.device.water_heater import ElectricWaterHeater
+from maloen_commande.domain.electricity import (
+    ElectricityRate,
+    ElectricityRatePeriod,
+)
 from maloen_commande.domain.home_automation_device import (
     Cofybox,
     HomeAutomationDevice,
     HomeAutomationDeviceUse,
+    ShellyCloudShellyplugsV1Smartplug,
+    ShellyCloudShellyPlus1pmV1Smartplug,
+    TasmotaNousA1tV12Smartplug,
+    TasmotaTeleinfoV12Smartplug,
+    TasmotaXkyV12Smartplug,
+)
+from maloen_commande.domain.home_automation_device.hasp_screen import (
+    HaspScreen,
 )
 
 __all__ = [
@@ -42,6 +53,7 @@ __all__ = [
     "ElectricVehicle",
     "GenericManagedDevice",
     "GenericPowerStation",
+    "HaspScreen",
     "Heater",
     "HeaterMode",
     "HeaterModePeriod",
@@ -50,6 +62,13 @@ __all__ = [
     "MonitorState",
     "User",
     "UserRepository",
+    "ShellyCloudShellyplugsV1Smartplug",
+    "ShellyCloudShellyPlus1pmV1Smartplug",
+    "TasmotaNousA1tV12Smartplug",
+    "TasmotaTeleinfoV12Smartplug",
+    "TasmotaXkyV12Smartplug",
+    "ElectricWaterHeater",
+    "WeekdayWeekend",
     "cohort_repository",
     "engine",
     "transactional",

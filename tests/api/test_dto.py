@@ -1,7 +1,6 @@
 from datetime import time
 
 import pytest
-from pydantic import BaseModel
 
 from maloen_commande import domain
 from maloen_commande.api import cohort_schedules

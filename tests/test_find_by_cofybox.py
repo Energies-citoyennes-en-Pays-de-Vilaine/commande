@@ -18,6 +18,15 @@ from maloen_commande.domain.base import engine
 
 @pytest.mark.db
 def test_find_by_cofybox():
+    with Session(engine) as session, session.begin():
+        user = session.query(User).where(User.id == "Test").one_or_none()
+        if user is not None:
+            session.delete(user)
+
+        cohort = session.query(Cohort).where(Cohort.id == "Test").one_or_none()
+        if cohort is not None:
+            session.delete(cohort)
+
     with Session(engine) as session:
         cohort = Cohort(id="Test", name="Test", description="Test", forecast_id="Test")
         user = User(id="Test", cohort_id=cohort.id)
@@ -42,24 +51,22 @@ def test_find_by_cofybox():
             battery_capacity=25000,
             electric_power_measure_id=1,
         )
-        user.devices.append(ev)
-        user.home_automation_devices.append(
-            Cofybox(
-                id="cb001",
-                specific_id="cb001",
-                managed_device=ev,
-                use=HomeAutomationDeviceUse.MEASURE_COMMUTE.value,
-                hardware_id="cb001",
-                brand="",
-                assigned_to_user=True,
-                mqtt_bridge_topic="cofybox/cb001",
-            )
+        user.managed_devices[ev.id] = ev
+        user.home_automation_devices["cb999"] = Cofybox(
+            id="cb999",
+            specific_id="cb999",
+            managed_device=ev,
+            use=HomeAutomationDeviceUse.MEASURE_COMMUTE.value,
+            hardware_id="cb999",
+            brand="",
+            assigned_to_user=True,
+            mqtt_bridge_topic="cofybox/cb999",
         )
 
         session.add_all([cohort, user])
 
         user_repository = UserRepository(session)
-        actual_user = user_repository.find_by_cofybox("cb001")
+        actual_user = user_repository.find_by_cofybox("cb999")
 
         assert actual_user is not None
         assert actual_user.id == "Test"

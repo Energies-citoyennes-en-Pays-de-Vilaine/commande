@@ -1,5 +1,6 @@
+import json
 from datetime import time
-from typing import Generator
+from typing import Any, Generator
 
 import pytest
 from pydantic import TypeAdapter
@@ -15,6 +16,7 @@ from maloen_commande.domain import (
     ElectricityRate,
     ElectricityRatePeriod,
     ElectricVehicle,
+    HaspScreen,
     HomeAutomationDeviceUse,
     MonitorState,
     User,
@@ -23,7 +25,7 @@ from maloen_commande.domain import (
 from maloen_commande.mqtt import (
     electricity_tariff,
     fill_electricity_day_schedule,
-    update_electricity_off_peak,
+    hasp_state,
 )
 
 
@@ -33,7 +35,7 @@ def schedule_payload() -> bytes:
 
 
 @pytest.mark.int
-class TestGivenUser:
+class TestGivenUserWithCofybox:
     @pytest.fixture
     def user(self) -> Generator[User]:
         with transactional() as session:
@@ -70,19 +72,18 @@ class TestGivenUser:
         )
 
         user = User(id="Test", cohort_id=cohort.id)
-        user.devices.append(ev)
-        user.home_automation_devices.append(
-            Cofybox(
-                id="cb",
-                specific_id="cb999",
-                managed_device=ev,
-                use=HomeAutomationDeviceUse.MEASURE_COMMUTE.value,
-                hardware_id="cb999",
-                brand="",
-                assigned_to_user=True,
-                mqtt_bridge_topic="cofybox/cb999",
-            )
+        user.managed_devices[ev.id] = ev
+        user.home_automation_devices["cb999"] = Cofybox(
+            id="cb999",
+            specific_id="cb999",
+            managed_device=ev,
+            use=HomeAutomationDeviceUse.MEASURE_COMMUTE.value,
+            hardware_id="cb999",
+            brand="",
+            assigned_to_user=True,
+            mqtt_bridge_topic="cofybox/cb999",
         )
+
         with transactional() as session:
             session.add_all([cohort, user])
 
@@ -90,13 +91,153 @@ class TestGivenUser:
 
     @pytest.mark.db
     def test_update_schedule(self, user: User, schedule_payload: bytes):
-        topic = "cofybox/cb001/schedules/electricity-tariff"
+        topic = "cofybox/cb999/schedules/electricity-tariff"
 
         electricity_tariff(None, topic, schedule_payload, 0, {})
 
         with transactional() as session:
             user = session.query(User).where(User.id == "Test").one()
             assert user.electricity_tariff_schedule[0].day == DayOfWeek.MONDAY
+
+
+class TestGivenUserWithHaspScreen:
+    @pytest.fixture
+    def user(self) -> Generator[User]:
+        with transactional() as session:
+            user = session.query(User).where(User.id == "Test").one_or_none()
+            if user is not None:
+                session.delete(user)
+
+            cohort = session.query(Cohort).where(Cohort.id == "Test").one_or_none()
+            if cohort is not None:
+                session.delete(cohort)
+
+        cohort = Cohort(id="Test", name="Test", description="Test", forecast_id="Test")
+
+        ev = ElectricVehicle(
+            id=999,
+            specific_id=999,
+            device_id=999,
+            name="EV",
+            description="",
+            typology=DeviceTypology.PRISE_COMMANDE.value,
+            mode=DeviceMode.MANUAL.value,
+            monitor_state=MonitorState.OFF.value,
+            command_state=CommandState.MANAGED_STAND_BY.value,
+            ems_recommends_activation=False,
+            last_activated_at=1,
+            last_programmed_at=1,
+            remaining_charge_percentage=0,
+            minimum_desired_charge_percentage=100,
+            estimated_charging_time=21600,
+            deadline_timestamp=1,
+            charging_power=3680,
+            battery_capacity=25000,
+            electric_power_measure_id=1,
+        )
+
+        user = User(id="Test", cohort_id=cohort.id)
+        user.managed_devices[ev.id] = ev
+        user.home_automation_devices["g999"] = HaspScreen(
+            id="g999",
+            specific_id="g999",
+            device_id="g999",
+            managed_device=ev,
+            use=HomeAutomationDeviceUse.MEASURE_COMMUTE.value,
+            hardware_id="g999",
+            brand="",
+            assigned_to_user=True,
+            mqtt_monitor_topic="",
+            mqtt_command_topic="",
+            mqtt_lwt_topic="",
+        )
+
+        with transactional() as session:
+            session.add_all([cohort, user])
+
+        yield user
+
+    def hasp_state_change(self, state_topic: str, value: Any, text: str):
+        hasp_state(
+            None,
+            f"hasp/g999/state/{state_topic}",
+            json.dumps({"event": "changed", "val": value, "text": text}),
+            0,
+            {},
+        )
+
+    def hasp_state_up(self, state_topic: str):
+        hasp_state(
+            None,
+            f"hasp/g999/state/{state_topic}",
+            json.dumps({"event": "up", "val": 1}),
+            0,
+            {},
+        )
+
+    @pytest.mark.db
+    def test_update_weekday_electricity_schedule(self, user: User):
+        self.hasp_state_change("p4b5", 1, "1h")
+        self.hasp_state_change("p4b6", 0, "00")
+        self.hasp_state_change("p4b8", 5, "5h")
+        self.hasp_state_change("p4b9", 0, "00")
+
+        self.hasp_state_up("p4b3")
+
+        with transactional() as session:
+            user = session.query(User).where(User.id == "Test").one()
+            assert user.electricity_tariff_schedule
+            assert (
+                ElectricityRatePeriod(
+                    day=DayOfWeek.MONDAY,
+                    from_=time(0, 0),
+                    to=time(1, 0),
+                    rate=ElectricityRate.PEAK,
+                )
+                in user.electricity_tariff_schedule
+            )
+
+            assert (
+                ElectricityRatePeriod(
+                    day=DayOfWeek.MONDAY,
+                    from_=time(1, 0),
+                    to=time(5, 0),
+                    rate=ElectricityRate.OFF_PEAK,
+                )
+                in user.electricity_tariff_schedule
+            )
+
+    @pytest.mark.db
+    def test_update_weekend_electricity_schedule(self, user: User):
+        self.hasp_state_change("p5b5", 1, "1h")
+        self.hasp_state_change("p5b6", 0, "00")
+        self.hasp_state_change("p5b8", 5, "5h")
+        self.hasp_state_change("p5b9", 0, "00")
+
+        self.hasp_state_up("p5b3")
+
+        with transactional() as session:
+            user = session.query(User).where(User.id == "Test").one()
+            assert user.electricity_tariff_schedule
+            assert (
+                ElectricityRatePeriod(
+                    day=DayOfWeek.SATURDAY,
+                    from_=time(0, 0),
+                    to=time(1, 0),
+                    rate=ElectricityRate.PEAK,
+                )
+                in user.electricity_tariff_schedule
+            )
+
+            assert (
+                ElectricityRatePeriod(
+                    day=DayOfWeek.SATURDAY,
+                    from_=time(1, 0),
+                    to=time(5, 0),
+                    rate=ElectricityRate.OFF_PEAK,
+                )
+                in user.electricity_tariff_schedule
+            )
 
 
 @pytest.mark.unit
@@ -134,54 +275,3 @@ def test_fill_electricity_schedule_day():
             day=DayOfWeek.MONDAY,
         ),
     ]
-
-
-def case(
-    weekday: list[tuple[time, time]], weekend: list[tuple[time, time]]
-) -> list[ElectricityRatePeriod]:
-    return [
-        period
-        for day in DayOfWeek.weekdays()
-        for period in fill_electricity_day_schedule(
-            day, [SchedulePeriod(from_=from_, to=to) for from_, to in weekday]
-        )
-    ] + [
-        period
-        for day in DayOfWeek.weekend()
-        for period in fill_electricity_day_schedule(
-            day, [SchedulePeriod(from_=from_, to=to) for from_, to in weekend]
-        )
-    ]
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize(
-    "periods, days, index, side, hour, expected",
-    [
-        (
-            case(
-                weekday=[(time(1, 0), time(5, 0))],
-                weekend=[(time(0, 0), time(23, 59))],
-            ),
-            DayOfWeek.weekdays(),
-            1,
-            "from_",
-            2,
-            case(
-                weekday=[(time(1, 0), time(5, 0))],
-                weekend=[(time(0, 0), time(23, 59))],
-            ),
-        ),
-    ],
-)
-def test_update_electricity_off_peak_hour(
-    periods: list[ElectricityRatePeriod],
-    days: list[DayOfWeek],
-    index: int,
-    side: str,
-    hour: int,
-    expected: list[ElectricityRatePeriod],
-):
-    actual = update_electricity_off_peak(periods, days, index, side, hour, None)
-
-    assert actual == expected

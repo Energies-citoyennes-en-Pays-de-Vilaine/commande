@@ -1,6 +1,5 @@
 import logging
 import re
-from calendar import Day
 from datetime import time
 
 from fastapi_mqtt.config import MQTTConfig
@@ -12,15 +11,24 @@ from maloen_commande.domain import (
     DayOfWeek,
     ElectricityRate,
     ElectricityRatePeriod,
+    HaspScreen,
+    Heater,
     HeaterMode,
-    User,
     UserRepository,
     transactional,
 )
 from maloen_commande.domain.device.heater import HeaterModePeriod
 from maloen_commande.hasp import HaspEvent, HaspPageId
+from maloen_commande.settings import settings
 
-fast_mqtt = FastMQTT(config=MQTTConfig())
+fast_mqtt = FastMQTT(
+    config=MQTTConfig(
+        host=settings.mqtt_host,
+        port=settings.mqtt_port,
+        username=settings.mqtt_username,
+        password=settings.mqtt_password,
+    )
+)
 
 
 logger = logging.getLogger(__name__)
@@ -63,30 +71,68 @@ def electricity_tariff(
         )
 
 
-@fast_mqtt.subscribe("cofybox/+/hasp/+/state/+")
-def cofybox_hasp_state(
+@fast_mqtt.subscribe("cofybox/+/schedules/heating/+")
+def heating_schedule(
     _client,
     topic: str,
     payload: bytes,
     _qos,
     _properties,
 ):
-    (_, _cofybox_id, _, device_id, _, state_topic) = topic.split("/")
+    logger.debug("%s: %s", topic, payload)
+    _, cofybox_id, _, _, heater_id_str = topic.split("/")
+    heater_id = int(heater_id_str)
 
-    m = re.fullmatch(state_topic, r"p(?P<page>\d)b(?P<control>\d)")
-    if not m:
-        return
+    with transactional() as session:
+        user_repository = UserRepository(session)
 
-    handle_hasp_page_button(
-        device_id,
-        HaspPageId(int(m.group("page"))),
-        int(m.group("control")),
-        HaspEvent.model_validate_json(payload),
-    )
+        user = user_repository.find_by_cofybox(cofybox_id)
+
+        if not user:
+            logger.warning("Unknown Cofybox %s", cofybox_id)
+            return
+
+        try:
+            periods_by_day = TypeAdapter(
+                dict[DayOfWeek, list[SchedulePeriod]]
+            ).validate_json(payload)
+        except ValidationError:
+            logger.exception("Couldn't parse payload as a schedule.")
+            return
+
+        user.managed_device(heater_id, Heater).update_schedule(
+            [
+                period
+                for day, periods in periods_by_day.items()
+                for period in fill_heater_day_schedule(day, periods)
+            ],
+        )
+
+
+@fast_mqtt.subscribe("cofybox/+/hasp/+/state/+")
+@fast_mqtt.subscribe("hasp/+/state/+")
+def hasp_state(
+    _client,
+    topic: str,
+    payload: bytes,
+    _qos,
+    _properties,
+):
+    (*_, device_id, _, state_topic) = topic.split("/")
+
+    logger.info("screen state: '%s'", state_topic)
+
+    if m := re.fullmatch(r"p(?P<page>\d)b(?P<button>\d)", state_topic):
+        handle_hasp_page_button(
+            device_id,
+            HaspPageId(int(m.group("page"))),
+            int(m.group("button")),
+            HaspEvent.model_validate_json(payload),
+        )
 
 
 def handle_hasp_page_button(
-    device_id: str, page_id: HaspPageId, control_id: int, event: HaspEvent
+    device_id: str, page_id: HaspPageId, button_id: int, event: HaspEvent
 ):
     with transactional() as session:
         user_repository = UserRepository(session)
@@ -94,31 +140,48 @@ def handle_hasp_page_button(
         user = user_repository.find_by_home_automation_device(device_id)
         if user is None:
             logger.warning("Unknown home automation device: %s", device_id)
+            return
 
-        match (page_id, control_id):
-            case (HaspPageId.WEEKDAY_OFF_PEAK_ELEC, 5):
-                pass
-                # update_electricity_off_peak_from_hour(user, event.val)
+        hasp_screen = user.home_automation_device(device_id, HaspScreen)
 
+        index = 1 if button_id < 20 else 2
+        match page_id:
+            case HaspPageId.WEEKDAY_OFF_PEAK_ELEC | HaspPageId.WEEKEND_OFF_PEAK_ELEC:
+                hours = hasp_screen.off_peak_hours_or_default(
+                    page_id.weekday_weekend, index
+                )
+            case (
+                HaspPageId.WEEKDAY_HEATING_SCHEDULE
+                | HaspPageId.WEEKEND_HEATING_SCHEDULE
+            ):
+                hours = user.managed_devices_of_type(Heater)[
+                    0
+                ].comfort_hours_or_default(page_id.weekday_weekend, index)
+            case _:
+                # ignore other pages
+                return
 
-def update_electricity_off_peak(
-    periods: list[ElectricityRatePeriod],
-    days: list[DayOfWeek],
-    index: int,
-    side: str,
-    hour: int | None,
-    minute: int | None,
-):
-    weekday_off_peak_periods = sorted(
-        (
-            period
-            for period in periods
-            if period.day == days[0] and period.rate == ElectricityRate.OFF_PEAK
-        ),
-        key=lambda period: period.from_,
-    )
-
-    return periods
+        match button_id % 10:
+            case 5:
+                hours.start_hour = event.val
+            case 6:
+                hours.start_minute = event.val * 15
+            case 8:
+                hours.end_hour = event.val
+            case 9:
+                hours.end_minute = event.val * 15
+            case 3:
+                if page_id in [
+                    HaspPageId.WEEKDAY_OFF_PEAK_ELEC,
+                    HaspPageId.WEEKEND_OFF_PEAK_ELEC,
+                ]:
+                    user.update_electricity_tariff_schedule(
+                        hasp_screen.electricity_tariff_schedule()
+                    )
+                else:
+                    user.managed_devices_of_type(Heater)[
+                        0
+                    ].update_schedule_from_comfort_hours()
 
 
 def fill_electricity_day_schedule(
@@ -178,7 +241,7 @@ def fill_heater_day_schedule(
                     from_=current_time,
                     to=period.from_,
                     day=day,
-                    rate=HeaterMode.ECO,
+                    mode=HeaterMode.ECO,
                 )
             )
 
@@ -187,7 +250,7 @@ def fill_heater_day_schedule(
                 from_=period.from_,
                 to=period.to,
                 day=day,
-                rate=HeaterMode.COMFORT,
+                mode=HeaterMode.COMFORT,
             )
         )
         current_time = period.to
@@ -198,7 +261,7 @@ def fill_heater_day_schedule(
                 from_=current_time,
                 to=time(23, 59, 59),
                 day=day,
-                rate=HeaterMode.ECO,
+                mode=HeaterMode.ECO,
             )
         )
 

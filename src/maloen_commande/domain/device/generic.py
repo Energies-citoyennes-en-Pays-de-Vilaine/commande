@@ -10,5 +10,7 @@ class GenericManagedDevice(Device):
         "polymorphic_identity": 1,
     }
     id: Mapped[int] = mapped_column(
-        ForeignKey("equipement_pilote_ou_mesure.id"), primary_key=True
+        ForeignKey("equipement_pilote_ou_mesure.id"),
+        name="equipement_pilote_ou_mesure_id",
     )
+    device_id: Mapped[int] = mapped_column(name="id", primary_key=True)

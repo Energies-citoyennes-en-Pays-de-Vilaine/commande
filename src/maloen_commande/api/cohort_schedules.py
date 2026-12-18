@@ -8,7 +8,6 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_camel
 
-from maloen_commande import domain
 from maloen_commande.domain import (
     DayOfWeek,
     ElectricityRate,
@@ -115,8 +114,7 @@ def get_all_cohort_schedules(
                             )
                         },
                     )
-                    for heater in user.devices
-                    if isinstance(heater, Heater)
+                    for heater in user.managed_devices_of_type(Heater)
                 ],
             )
             for user in users
