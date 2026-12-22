@@ -1,0 +1,18 @@
+[Unit]
+Description=MALOEN Commande API Python Service
+
+
+[Service]
+ExecStart=/home/commande/script/venv2/bin/fastapi run src/maloen_commande/api
+WorkingDirectory=/home/commande/script/commande
+
+Environment="PORT=TODO"
+Environment="MALOEN_COMMANDE_DB_URL=TODO"
+Environment="MALOEN_COMMANDE_MQTT_HOST=TODO"
+Environment="MALOEN_COMMANDE_MQTT_PORT=TODO"
+Environment="MALOEN_COMMANDE_MQTT_USERNAME=TODO"
+Environment="MALOEN_COMMANDE_MQTT_PASSWORD=TODO"
+
+
+[Install]
+WantedBy=multi-user.target
