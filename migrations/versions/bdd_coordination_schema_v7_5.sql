@@ -21,9 +21,10 @@ create table bdd_coordination_schema.equipement_pilote_planning_chauffage (
     foreign key (equipement_pilote_ou_mesure_id) references bdd_coordination_schema.equipement_pilote_ou_mesure (id)
 );
 
+CREATE TYPE semaine_weekend_enum AS ENUM('weekday', 'weekend');
 create table bdd_coordination_schema.equipement_domotique_m5stackcore2_openhasp_v0_heures_creuses (
-    equipement_domotique_id integer not null,
-    semaine_weekend enum('weekday', 'weekend') not null,
+    equipement_domotique_id text not null,
+    semaine_weekend semaine_weekend_enum not null,
     periode smallint not null,
     heure_debut smallint not null default 0,
     minute_debut smallint not null default 0,
@@ -35,7 +36,7 @@ create table bdd_coordination_schema.equipement_domotique_m5stackcore2_openhasp_
 
 create table bdd_coordination_schema.equipement_pilote_chauffage_non_asservi_heures_confort (
     equipement_pilote_ou_mesure_id integer not null,
-    semaine_weekend enum('weekday', 'weekend') not null,
+    semaine_weekend semaine_weekend_enum not null,
     periode smallint not null,
     heure_debut smallint not null default 0,
     minute_debut smallint not null default 0,
