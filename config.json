@@ -1,24 +1,24 @@
 {
     "mqtt": {
-        "host": "192.168.30.100",
+        "host": "localhost",
         "port": 1883,
         "keepalive":15,
         "maxretry":360,
         "retrydelaysec":10
     },
     "pgsql": {
-        "host": "192.168.30.118",
+        "host": "localhost",
         "port": "5432",
-        "database":"preprod_bdd_coordination"
+        "database":"commande"
     },
-   
+
     "ems": {
-        "database":"preprod_sortie_ems",
+        "database":"bdd_sortie_ems",
         "table":"public.result",
         "thread":1
     },
     "coordination": {
-        "database":"preprod_bdd_coordination",
+        "database":"commande",
         "equipement_domotique_table":"bdd_coordination_schema.equipement_domotique",
         "equipement_domotique_type_table":"bdd_coordination_schema.equipement_domotique_type",
         "equipement_domotique_table_root":"bdd_coordination_schema.equipement_domotique_",
@@ -27,7 +27,7 @@
         "equipement_pilote_machine_generique_cycle":"bdd_coordination_schema.equipement_pilote_machine_generique_cycle",
         "equipement_pilote_typologie_installation_domotique":"bdd_coordination_schema.equipement_pilote_typologie_installation_domotique",
         "equipement_pilote_vehicule_electrique_generique":"bdd_coordination_schema.equipement_pilote_vehicule_electrique_generique",
-        
+
         "permanent_topic":[
                 "hasp/#",
                 "viriya/#",
