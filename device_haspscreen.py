@@ -122,6 +122,7 @@ class DeviceHaspScreen (device.Device):
     def incomingMessage (self, mqtt, devicetype, device, topic, payload):
         self.mqtt = mqtt
         details = topic.split ("/")
+        #Manage screens connected via the cofybox network
         if details[0] == "cofybox":
             del details[0:2]
          #  search for event
@@ -145,7 +146,7 @@ class DeviceHaspScreen (device.Device):
                 
                 if equipement_pilote != None:
                     for pilote in equipement_pilote:
-                        hasp.UpdateScreenPageButton (pilote[0])    
+                        hasp.UpdateScreenPageButton (pilote[0])
 
             elif details[2] == "LWT" and payload == "offline":
                 self.offline_device[details[1]] = "offline"
@@ -177,7 +178,8 @@ class DeviceHaspScreen (device.Device):
                         screen = int(topic[1])
                         button = int(topic[3:])
                         self.logger.info ("event equipement_domotique {3} screen {0} button {1} topic {2}".format (screen, button, topic, device))
-                        if screen not in (2,3,4,5,6,7,8):
+                        #Only react on pages not managed by API
+                        if screen not in (6,7,8):
                             self.logger.info ("event equipement_domotique {0} screen {1} ignored".format (device, screen))
                             return
                         # get screen device
@@ -206,26 +208,34 @@ class DeviceHaspScreen (device.Device):
                             if len(actiondevice) == 0:
                                 self.logger.warning ("no device found for screen {0} command {1}".format(device, topic) )
                             else:
+                                self.logger.debug( "device found: {0}".format(actiondevice) )
                                 equipement_pilote_ou_mesure_id = actiondevice[0][0]
                                 
                                 action = json.loads (payload)
                                 
-                                
+                                #Find the correct response to the input value
                                 if "event" in action and "val" in action:
                                     event = action["event"]
                                     val = action["val"]
 
-                                    if screen in  (2,3,4,5,6,7,8) and button == 3 and event=="up": # activation de bouton
+                                    if screen in  (2,3,4,5,6,7,8) and button == 3 and event=="up": #mode pilote ou manuel
                                         # load a typologie to init state
                                         typo = self.LoadTypologie (equipement_pilote_ou_mesure_id)
                                         if typo != None:
 
-                                            # update programmation time
-                                            if screen == 6:
+                                            # update programmation time for VE-type
+                                            if screen != 6:
+                                                prevts = 0 #self.GetEndTimestampFromEquipement(equipement_pilote_ou_mesure_id)
+                                            else:
                                                 prevts = self.GetEndTimestampFromEquipementVoiture(equipement_pilote_ou_mesure_id)
                                                 nextts = self.next_timestamp_horaire (prevts)
                                             
-                                            if screen == 6:
+                                            nextts = self.next_timestamp_horaire (prevts)
+                                            
+                                            if screen != 6:
+                                                self.logger.debug("do nothing with schedules from screen")
+                                                #self.SetEndTimestampFromEquipement(equipement_pilote_ou_mesure_id, nextts)
+                                            else:
                                                 self.SetEndTimestampFromEquipementVoiture(equipement_pilote_ou_mesure_id, nextts)                                                                                            
                                                 current = datetime.datetime.fromtimestamp(nextts)
                                             
